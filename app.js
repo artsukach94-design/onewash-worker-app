@@ -116,13 +116,16 @@ function setAppIdentity(locationName, logoUrl) {
   const manifest = {
     name: title,
     short_name: title,
-    start_url: 'worker.html',
+    // Абсолютні адреси: маніфест живе за blob:-URL, відносні шляхи від нього не працюють
+    id: new URL('./', document.baseURI).href,
+    start_url: new URL('worker.html', document.baseURI).href,
+    scope: new URL('./', document.baseURI).href,
     display: 'standalone',
     background_color: '#0A1E30',
     theme_color: '#0A1E30',
     icons: [
-      { src: iconHref, sizes: '192x192', type: 'image/png' },
-      { src: logoUrl || 'icon-v2-512.png', sizes: '512x512', type: 'image/png' }
+      { src: new URL(iconHref, document.baseURI).href, sizes: '192x192', type: 'image/png' },
+      { src: new URL(logoUrl || 'icon-v2-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }
     ]
   };
   const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });

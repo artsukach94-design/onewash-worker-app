@@ -76,9 +76,29 @@
           <div class="panel-head"><h3>Список співробітників</h3><button class="btn btn-primary btn-sm" id="invite-btn">+ Запросити мийника</button></div>
           <div class="panel-body" style="padding:0;">
             <table id="workers-table">
-              <tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th></tr>
-              <tr><td colspan="6" class="empty-state">Завантаження...</td></tr>
+              <tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th><th></th></tr>
+              <tr><td colspan="7" class="empty-state">Завантаження...</td></tr>
             </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Пропущені робочі дні за місяць</h3>
+            <div class="filter-bar">
+              <select id="missed-staff" aria-label="Мийник"><option value="">Усі мийники</option></select>
+              <div class="month-nav">
+                <button class="btn btn-sm" id="missed-prev" aria-label="Попередній місяць">←</button>
+                <b id="missed-month-label">—</b>
+                <button class="btn btn-sm" id="missed-next" aria-label="Наступний місяць">→</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel-body" style="padding:0;">
+            <table id="missed-table">
+              <tr><td class="empty-state">Завантаження...</td></tr>
+            </table>
+            <div style="padding:12px 18px;font-size:12px;color:var(--text-2);">Пропуск — робочий день за графіком, у який мийник не натиснув «На роботі». Вихідні й дні, коли мийка зачинена, не рахуються.</div>
           </div>
         </div>
 
@@ -125,6 +145,21 @@
   </div>
 </div>
 
+<!-- МОДАЛКА ВИДАЛЕННЯ МИЙНИКА -->
+<div id="delete-modal" style="display:none;position:fixed;inset:0;background:rgba(10,30,48,0.45);align-items:center;justify-content:center;z-index:20;">
+  <div style="background:var(--card);border-radius:12px;padding:20px;width:min(380px,92vw);">
+    <h3 style="margin:0 0 10px;font-size:15px;">Видалити мийника?</h3>
+    <p style="margin:0 0 10px;font-size:13.5px;"><b id="delete-name"></b> зникне зі списку назавжди разом із логіном, графіком і відмітками приходу.</p>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--text-2);">Записи, оплати й відгуки лишаться, але в них більше не буде вказано, хто мив авто.</p>
+    <p id="delete-upcoming" style="display:none;margin:0 0 10px;font-size:13px;color:var(--red-600);font-weight:600;"></p>
+    <p style="margin:0;font-size:13px;color:var(--text-2);">Скасувати видалення неможливо. Щоб лише закрити вхід, вимкніть перемикач «Доступ».</p>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button class="btn" style="flex:1;" id="delete-cancel">Скасувати</button>
+      <button class="btn btn-danger" style="flex:1;" id="delete-confirm">Видалити назавжди</button>
+    </div>
+  </div>
+</div>
+
 <!-- МОДАЛКА ЗАПРОШЕННЯ МИЙНИКА -->
 <div id="invite-modal" style="display:none;position:fixed;inset:0;background:rgba(10,30,48,0.45);align-items:center;justify-content:center;z-index:20;">
   <div style="background:var(--card);border-radius:12px;padding:20px;width:min(340px,92vw);">
@@ -165,12 +200,101 @@
     document.getElementById('footer-name').textContent = admin.full_name || (admin.is_superadmin ? 'Суперадмін' : 'Адміністратор');
     currentLocationId = locationId;
     await loadWorkers();
+    await loadMissedDays();
 
     const dateInput = document.getElementById('attendance-date');
     dateInput.value = toLocalDateStr(new Date());
     await loadAttendance(dateInput.value);
     dateInput.addEventListener('change', () => loadAttendance(dateInput.value));
   });
+
+  // ==== ПРОПУЩЕНІ РОБОЧІ ДНІ ЗА МІСЯЦЬ ====
+  const MISSED_HEAD = '<tr><th>Мийник</th><th>Робочих днів</th><th>Вийшов</th><th>Пропустив</th><th>Дати пропусків</th></tr>';
+  const missedStaffSelect = document.getElementById('missed-staff');
+  let missedMonth = new Date(); missedMonth.setHours(0, 0, 0, 0); missedMonth.setDate(1);
+  let missedRequest = 0;
+
+  missedStaffSelect.addEventListener('change', loadMissedDays);
+  document.getElementById('missed-prev').addEventListener('click', () => shiftMissedMonth(-1));
+  document.getElementById('missed-next').addEventListener('click', () => shiftMissedMonth(1));
+
+  function shiftMissedMonth(step) {
+    missedMonth.setMonth(missedMonth.getMonth() + step);
+    loadMissedDays();
+  }
+
+  function fillMissedStaffSelect() {
+    const selected = missedStaffSelect.value;
+    missedStaffSelect.replaceChildren(
+      new Option('Усі мийники', ''),
+      ...workersCache.map(w => new Option(w.full_name, w.id))
+    );
+    if (workersCache.some(w => w.id === selected)) missedStaffSelect.value = selected;
+  }
+
+  async function loadMissedDays() {
+    const request = ++missedRequest;
+    const table = document.getElementById('missed-table');
+    const showMessage = (text) => { table.innerHTML = `<tr><td class="empty-state">${text}</td></tr>`; };
+
+    const now = new Date();
+    const todayStr = toLocalDateStr(now);
+    const monthStart = toLocalDateStr(missedMonth);
+    const monthEnd = toLocalDateStr(new Date(missedMonth.getFullYear(), missedMonth.getMonth() + 1, 0));
+
+    document.getElementById('missed-month-label').textContent =
+      missedMonth.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+    document.getElementById('missed-next').disabled = monthEnd >= todayStr;
+
+    const workers = workersCache.filter(w => !missedStaffSelect.value || w.id === missedStaffSelect.value);
+    if (workers.length === 0) { showMessage('Мийників ще немає'); return; }
+    showMessage('Завантаження...');
+
+    const [{ data: rows, error }, { data: hours, error: hoursErr }] = await Promise.all([
+      supabase.from('staff_schedule_dates')
+        .select('staff_id, work_date, is_working, checked_in_at, no_show_marked')
+        .in('staff_id', workers.map(w => w.id))
+        .eq('is_working', true)
+        .gte('work_date', monthStart)
+        .lte('work_date', monthEnd)
+        .order('work_date'),
+      supabase.from('location_working_hours').select('weekday, is_open').eq('location_id', currentLocationId),
+    ]);
+
+    if (request !== missedRequest) return; // уже обрано інший місяць або мийника
+    if (error || hoursErr) { console.error(error || hoursErr); showMessage('Не вдалося завантажити дані'); return; }
+
+    const closedWeekdays = new Set((hours || []).filter(h => !h.is_open).map(h => h.weekday));
+
+    const stats = workers.map(w => {
+      let came = 0;
+      const missed = [];
+      rows.filter(r => r.staff_id === w.id).forEach(r => {
+        if (r.checked_in_at) { came++; return; }
+        // Неявку ставить сервер після закриття мийки. Минулі дні без цієї позначки
+        // рахуємо самі, але не для вимкнених мийників: вони вже не працюють.
+        const weekday = (new Date(r.work_date + 'T00:00').getDay() + 6) % 7; // понеділок = 0
+        const unmarkedMiss = w.is_active && r.work_date < todayStr && !closedWeekdays.has(weekday);
+        if (r.no_show_marked || unmarkedMiss) missed.push(r.work_date);
+      });
+      return { worker: w, came, missed };
+    }).sort((a, b) => b.missed.length - a.missed.length);
+
+    table.innerHTML = MISSED_HEAD;
+    stats.forEach(({ worker, came, missed }) => {
+      const dates = missed.map(d => `<span class="date-chip">${new Date(d + 'T00:00').toLocaleDateString('uk-UA', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>`).join('');
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td></td>
+        <td>${came + missed.length}</td>
+        <td>${came}</td>
+        <td><b style="color:${missed.length ? 'var(--red-600)' : 'var(--green-600)'};">${missed.length}</b></td>
+        <td class="missed-dates">${dates || '—'}</td>
+      `;
+      row.cells[0].textContent = worker.full_name;
+      table.appendChild(row);
+    });
+  }
 
   async function loadAttendance(dateStr) {
     const table = document.getElementById('attendance-table');
@@ -225,6 +349,7 @@
 
     if (error) { console.error(error); return; }
     workersCache = workers;
+    fillMissedStaffSelect();
 
     const staffIds = workers.map(w => w.id);
     const { data: reviews } = await supabase
@@ -241,11 +366,11 @@
 
     const table = document.getElementById('workers-table');
     if (workers.length === 0) {
-      table.innerHTML = '<tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th></tr><tr><td colspan="6" class="empty-state">Мийників ще немає</td></tr>';
+      table.innerHTML = '<tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th><th></th></tr><tr><td colspan="7" class="empty-state">Мийників ще немає</td></tr>';
       return;
     }
 
-    table.innerHTML = '<tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th></tr>';
+    table.innerHTML = '<tr><th>Працівник</th><th>Телефон</th><th>Роль</th><th>Рейтинг</th><th>Графік</th><th>Доступ</th><th></th></tr>';
     workers.forEach(w => {
       const initials = w.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
       const avatarHtml = w.photo_url
@@ -271,6 +396,7 @@
         <td style="color:#E8A63C;font-weight:700;">${ratingHtml}</td>
         <td><button class="btn btn-sm schedule-btn" data-id="${w.id}" data-name="${w.full_name}">Відкрити календар</button></td>
         <td><span class="toggle ${w.is_active ? 'on' : ''}" data-id="${w.id}" data-active="${w.is_active}"></span></td>
+        <td><button class="btn btn-sm delete-btn" data-id="${w.id}" style="color:var(--red-600);">Видалити</button></td>
       `;
       table.appendChild(row);
     });
@@ -304,13 +430,76 @@
         if (error) { console.error(error); alert('Не вдалося змінити доступ'); return; }
         t.classList.toggle('on');
         t.dataset.active = newActive;
+        const worker = workersCache.find(w => w.id === t.dataset.id);
+        if (worker) worker.is_active = newActive;
+        await loadMissedDays();
       });
+    });
+
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => openDeleteModal(btn.dataset.id));
     });
 
     document.querySelectorAll('.schedule-btn').forEach(btn => {
       btn.addEventListener('click', () => openScheduleModal(btn.dataset.id, btn.dataset.name));
     });
   }
+
+  // ==== ВИДАЛЕННЯ МИЙНИКА ====
+  const deleteModal = document.getElementById('delete-modal');
+  const deleteConfirmBtn = document.getElementById('delete-confirm');
+  let deletingWorker = null;
+
+  async function openDeleteModal(workerId) {
+    const worker = workersCache.find(w => w.id === workerId);
+    if (!worker) return;
+    deletingWorker = worker;
+    document.getElementById('delete-name').textContent = worker.full_name;
+    const upcoming = document.getElementById('delete-upcoming');
+    upcoming.style.display = 'none';
+    deleteModal.style.display = 'flex';
+
+    const { data } = await supabase.from('bookings').select('id')
+      .eq('staff_id', workerId)
+      .gte('scheduled_at', new Date().toISOString())
+      .in('status', ['pending', 'confirmed']);
+    if (deletingWorker === worker && data?.length) {
+      upcoming.textContent = `Майбутніх записів на цього мийника: ${data.length}. Вони стануть «Не призначено».`;
+      upcoming.style.display = 'block';
+    }
+  }
+
+  document.getElementById('delete-cancel').addEventListener('click', () => {
+    deletingWorker = null;
+    deleteModal.style.display = 'none';
+  });
+
+  deleteConfirmBtn.addEventListener('click', async () => {
+    const worker = deletingWorker;
+    if (!worker) return;
+    deleteConfirmBtn.disabled = true;
+    deleteConfirmBtn.textContent = 'Видаляємо...';
+    try {
+      const { error } = await supabase.rpc('delete_staff_member', { p_staff_id: worker.id });
+      if (error) throw error;
+
+      // Фото вже ні до чого не прив'язане; якщо не видалиться — не заважає
+      const photoPath = worker.photo_url?.split('/staff-photos/')[1]?.split('?')[0];
+      if (photoPath) await supabase.storage.from('staff-photos').remove([decodeURIComponent(photoPath)]);
+
+      deletingWorker = null;
+      deleteModal.style.display = 'none';
+      await loadWorkers();
+      await loadMissedDays();
+      await loadAttendance(document.getElementById('attendance-date').value);
+    } catch (err) {
+      console.error(err);
+      alert('Не вдалося видалити мийника: ' + (err.message || 'спробуйте ще раз'));
+    } finally {
+      deleteConfirmBtn.disabled = false;
+      deleteConfirmBtn.textContent = 'Видалити назавжди';
+    }
+  });
 
   // ==== ГРАФІК (місячний календар по конкретних датах) ====
   const scheduleModal = document.getElementById('schedule-modal');
@@ -325,8 +514,12 @@
     renderModalMonth();
   }
 
-  document.getElementById('modal-close').addEventListener('click', () => scheduleModal.style.display = 'none');
-  document.getElementById('modal-close-x').addEventListener('click', () => scheduleModal.style.display = 'none');
+  function closeScheduleModal() {
+    scheduleModal.style.display = 'none';
+    loadMissedDays(); // графік міг змінитися
+  }
+  document.getElementById('modal-close').addEventListener('click', closeScheduleModal);
+  document.getElementById('modal-close-x').addEventListener('click', closeScheduleModal);
   document.getElementById('modal-prev-month').addEventListener('click', () => {
     modalMonth.setMonth(modalMonth.getMonth() - 1);
     renderModalMonth();

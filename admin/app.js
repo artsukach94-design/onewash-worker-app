@@ -92,13 +92,16 @@ export function setAppIdentity(locationName, logoUrl) {
   const manifest = {
     name: title,
     short_name: title,
-    start_url: 'index.html',
+    // Абсолютні адреси: маніфест живе за blob:-URL, відносні шляхи від нього не працюють
+    id: new URL('./', document.baseURI).href,
+    start_url: new URL('index.html', document.baseURI).href,
+    scope: new URL('./', document.baseURI).href,
     display: 'standalone',
     background_color: '#0A1E30',
     theme_color: '#0A1E30',
     icons: [
-      { src: iconHref, sizes: '192x192', type: 'image/png' },
-      { src: logoUrl || 'icon-512.png', sizes: '512x512', type: 'image/png' }
+      { src: new URL(iconHref, document.baseURI).href, sizes: '192x192', type: 'image/png' },
+      { src: new URL(logoUrl || 'icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }
     ]
   };
   const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
@@ -235,6 +238,7 @@ export async function initAdminPage(onReady, opts = {}) {
 
   renderLocationSwitcher(locations, selectedId);
   setupMobileNav();
+  setupTableCards();
   if (!opts.skipSubscriptionBanner) {
     await setupSubscriptionBanner(selectedId);
   }
@@ -371,6 +375,30 @@ function setupMobileNav() {
   menuBtn.addEventListener('click', () => app.classList.toggle('sidebar-open'));
   backdrop.addEventListener('click', closeNav);
   sidebar.querySelectorAll('.nav-item').forEach((item) => item.addEventListener('click', closeNav));
+}
+
+// На телефоні рядок таблиці показується карткою (див. style.css), тож кожна
+// клітинка має знати назву своєї колонки. Таблиці перемальовуються після
+// завантаження даних, тому стежимо за змінами вмісту.
+function setupTableCards() {
+  const content = document.getElementById('page-content');
+  if (!content) return;
+
+  function labelCells() {
+    content.querySelectorAll('table').forEach((table) => {
+      const headRow = [...table.rows].find((row) => row.querySelector('th'));
+      const labels = headRow ? [...headRow.cells].map((cell) => cell.textContent.trim()) : [];
+      [...table.rows].forEach((row) => {
+        if (row === headRow) { row.classList.add('head-row'); return; }
+        [...row.cells].forEach((cell, i) => {
+          if (cell.colSpan === 1 && labels[i]) cell.dataset.label = labels[i];
+        });
+      });
+    });
+  }
+
+  labelCells();
+  new MutationObserver(labelCells).observe(content, { childList: true, subtree: true });
 }
 
 function renderLocationSwitcher(locations, selectedId) {

@@ -24,6 +24,9 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;
 }
 a{color:inherit;text-decoration:none;}
+button,input,select,textarea{font-family:inherit;}
+.btn{border:1px solid var(--border);background:var(--card,#fff);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-1);}
+.btn-sm{padding:7px 12px;font-size:12.5px;}
 
 .shell{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:78px;}
 

@@ -23,6 +23,7 @@
 *{box-sizing:border-box;}
 body{margin:0;background:var(--bg);color:var(--text-1);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;}
 a{color:inherit;text-decoration:none;}
+button,input,select,textarea{font-family:inherit;}
 
 /* LOGIN */
 .login-box{max-width:320px;margin:80px auto;padding:0 20px;}
@@ -46,7 +47,8 @@ input[type=text],input[type=email],input[type=password],input[type=tel],select,t
 .brand-text b{display:block;font-size:14px;font-weight:600;}
 .brand-text span{display:block;font-size:11px;color:#8FAAC2;}
 .loc-switcher{background:rgba(255,255,255,0.06);border-radius:8px;padding:9px 10px;margin-bottom:16px;font-size:12.5px;}
-.loc-switcher select{background:transparent;border:none;color:#EAF2F8;font-size:12.5px;width:100%;padding:0;}
+.loc-switcher select{-webkit-appearance:none;appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23EAF2F8' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right center;border:none;color:#EAF2F8;font-size:12.5px;width:100%;padding:0 16px 0 0;text-overflow:ellipsis;}
+.loc-switcher option{color:var(--text-1);}
 .nav-group{margin-bottom:14px;}
 .nav-label{font-size:10.5px;letter-spacing:.06em;color:#6E8AA4;text-transform:uppercase;padding:0 10px 6px;}
 .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:13.5px;color:#C9DAE8;cursor:pointer;margin-bottom:2px;}
@@ -81,6 +83,9 @@ input[type=text],input[type=email],input[type=password],input[type=tel],select,t
 .btn{border:1px solid var(--border);background:var(--card);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-1);}
 .btn-primary{background:var(--cyan-500);border-color:var(--cyan-500);color:#04202F;font-weight:600;}
 .btn:hover{background:#F7FAFC;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn-danger{background:var(--red-600);border-color:var(--red-600);color:#fff;font-weight:600;}
+.btn-danger:hover{background:#BF3636;}
 .btn-sm{padding:5px 10px;font-size:12px;border-radius:7px;}
 
 .sched-row{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--border);}
@@ -112,6 +117,18 @@ tr:last-child td{border-bottom:none;}
 .role-badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F6;color:var(--text-2);}
 .empty-state{font-size:13px;color:var(--text-2);text-align:center;padding:30px 20px;}
 
+/* ГРАФІК РОБОТИ МИЙКИ */
+.wh-row,.wh-time{display:flex;align-items:center;gap:14px;}
+.wh-row{padding:10px 0;border-bottom:1px solid var(--border);}
+input[type=file]{max-width:100%;}
+
+/* ПРОПУЩЕНІ ДНІ МИЙНИКІВ */
+.filter-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.filter-bar select{width:auto;max-width:240px;padding:7px 10px;}
+.month-nav{display:flex;align-items:center;gap:8px;}
+.month-nav b{min-width:130px;text-align:center;font-size:13px;}
+.date-chip{display:inline-block;background:var(--red-100);color:var(--red-600);border-radius:6px;padding:3px 8px;margin:2px 4px 2px 0;font-size:12px;font-weight:600;white-space:nowrap;}
+
 /* ЖИВИЙ КАЛЕНДАР У МОДАЛЦІ БРОНЮВАННЯ */
 .m-day-chip{flex-shrink:0;width:50px;text-align:center;padding:8px 0;border-radius:10px;background:var(--card);border:1.5px solid var(--border);font-size:11px;color:var(--text-2);cursor:pointer;}
 .m-day-chip b{display:block;font-size:14px;color:var(--text-1);font-weight:700;}
@@ -133,6 +150,7 @@ tr:last-child td{border-bottom:none;}
   .sidebar{
     position:fixed; top:0; left:0; bottom:0; z-index:40;
     transform:translateX(-100%); transition:transform .2s ease; width:250px;
+    overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
   }
   .app.sidebar-open .sidebar{transform:translateX(0);}
   .sidebar-backdrop{
@@ -140,7 +158,12 @@ tr:last-child td{border-bottom:none;}
   }
   .app.sidebar-open .sidebar-backdrop{display:block;}
 
-  .topbar{padding:0 14px;gap:10px;}
+  .sidebar-foot{margin-top:0;}
+  .logout-link{display:inline-block;padding:8px 0;font-size:13px;}
+
+  .topbar{position:sticky;top:0;z-index:10;height:auto;min-height:58px;padding:8px 14px;gap:10px;justify-content:flex-start;}
+  .topbar > div{flex:1;min-width:0;}
+  .topbar .btn{flex-shrink:0;max-width:50%;}
   .topbar h1{font-size:14.5px;}
   .content{padding:14px;}
 
@@ -151,10 +174,57 @@ tr:last-child td{border-bottom:none;}
   .panel-body{overflow-x:auto;}
   table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap;}
 
-  .sched-row{flex-wrap:wrap;}
+  /* Час і опис запису — перший рядок, статуси й кнопки — під ними. Без цього
+     опис стискався до стовпчика в одне слово. */
+  .sched-row{flex-wrap:wrap;align-items:flex-start;gap:8px;}
+  .sched-row .sched-info{flex:1 1 calc(100% - 64px);}
+  .sched-row .btn{margin-left:0 !important;}
+
+  .panel-head{flex-wrap:wrap;gap:8px 12px;}
+
+  /* iPhone наближає сторінку, якщо шрифт поля менший за 16px */
+  input,select,textarea{font-size:16px !important;}
+
+  /* Вікно завжди вміщується в екран і прокручується всередині */
+  [id$="-modal"] > div{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;}
+}
+
+/* ТЕЛЕФОН: рядок таблиці — картка. Назви колонок (data-label) підставляє
+   setupTableCards() з app.js. */
+@media (max-width: 640px){
+  .hide-phone{display:none;}
+  table{display:block;overflow:visible;white-space:normal;}
+  thead,tbody,tr{display:block;}
+  tr.head-row{display:none;}
+  tr{padding:10px 16px;border-bottom:1px solid var(--border);}
+  tr:last-child{border-bottom:none;}
+  td{display:block;position:relative;min-height:34px;max-width:none !important;padding:7px 0 7px 42%;border:none;text-align:right;overflow-wrap:anywhere;}
+  td:empty{display:none;}
+  td::before{content:attr(data-label);position:absolute;left:0;top:8px;width:40%;text-align:left;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:12px;font-weight:400;color:var(--text-2);}
+  td:first-child{padding-left:0;text-align:left;font-weight:600;}
+  td:first-child::before{content:none;}
+  td.person{display:flex;}
+  td.person .av{flex-shrink:0;}
+  td.person input{flex:1;min-width:0;}
+  td[colspan]{text-align:center;padding:24px 0;font-weight:400;}
+  td.empty-state{text-align:center;padding:24px 0;font-weight:400;}
+  td:not([data-label]):not(:first-child){padding-left:0;}
+  table:not(:has(.head-row)) td:not([colspan]):not(.empty-state){text-align:left;}
+  td .phone-input{width:100% !important;max-width:200px;}
+  td .btn{min-height:34px;}
+  .panel-body > table, .panel-body > div > table{margin:0;}
+
+  .wh-row{flex-wrap:wrap;gap:8px 14px;}
+  .wh-time{width:100%;}
+  .wh-time input{flex:1;min-width:0;}
+
+  .filter-bar{width:100%;}
+  .filter-bar select{width:100%;max-width:none;}
+  .month-nav{width:100%;justify-content:space-between;}
 }
 
 @media (max-width: 480px){
-  .stat-grid{grid-template-columns:1fr;}
+  .stat-grid{gap:10px;}
+  .stat-card{padding:12px;}
   .topbar .sub{display:none;}
 }

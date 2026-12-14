@@ -9,6 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mage Wash Admin">
 <meta name="theme-color" content="#0A1E30">
+<script>
+  // Без "/" в кінці (/one-wash/admin) відносні шляхи ведуть на файли застосунку мийника
+  if (/\/admin$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
