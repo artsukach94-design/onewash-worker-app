@@ -359,14 +359,19 @@
       return;
     }
     box.innerHTML = washTypes.map(w => `
-      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div class="washtype-row">
         <span style="flex:1;font-size:13px;font-weight:500;">${w.name}</span>
         <label style="font-size:11.5px;color:var(--text-2);white-space:nowrap;">Тривалість, хв
           <input type="text" value="${w.duration_minutes ?? 30}" data-id="${w.id}" class="washtype-duration"
             style="width:56px;margin-left:6px;border:1px solid var(--border);border-radius:6px;padding:5px 7px;font-size:12.5px;text-align:right;">
         </label>
         <span class="del-washtype" data-id="${w.id}" data-name="${w.name}" style="cursor:pointer;color:var(--red-600);font-weight:600;">×</span>
+        <textarea class="service-desc" data-id="${w.id}" rows="2" maxlength="600" placeholder="Опис для клієнтів: що входить у послугу">${escapeHtml(w.description)}</textarea>
       </div>`).join('');
+
+    box.querySelectorAll('.service-desc').forEach(area => {
+      area.addEventListener('change', () => saveDescription('wash_types', [area.dataset.id], area.value));
+    });
 
     box.querySelectorAll('.washtype-duration').forEach(input => {
       input.addEventListener('blur', async () => {
@@ -465,6 +470,28 @@
     });
   }
 
+  // ==== ОПИСИ ПОСЛУГ ====
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
+  }
+
+  function baseName(name) {
+    return name.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  }
+
+  async function saveDescription(table, ids, text) {
+    const { data, error } = await supabase.from(table)
+      .update({ description: text.trim() || null }).in('id', ids).select('id');
+    if (error || !data?.length) {
+      console.error(error);
+      alert('Не вдалося зберегти опис' + (error ? ': ' + error.message : ''));
+      return false;
+    }
+    return true;
+  }
+
   // ==== ДОДАТКОВІ ПОСЛУГИ ====
   async function loadExtras() {
     const { data: extras, error } = await supabase
@@ -476,13 +503,30 @@
     extras.forEach(e => {
       const row = document.createElement('tr');
       row.innerHTML = `
-        <td><input type="text" value="${e.name}" data-field="name" data-id="${e.id}" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;width:100%;"></td>
+        <td><input type="text" value="${e.name}" data-field="name" data-id="${e.id}" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;width:100%;">
+          <textarea class="service-desc" data-id="${e.id}" rows="2" maxlength="600" placeholder="Опис для клієнтів: що входить у послугу">${escapeHtml(e.description)}</textarea></td>
         <td><input type="text" value="${e.price}" data-field="price" data-id="${e.id}" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;width:90px;"></td>
         <td><input type="text" value="${e.duration_minutes ?? 0}" data-field="duration_minutes" data-id="${e.id}" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;width:70px;"></td>
         <td><span class="toggle ${e.is_active ? 'on' : ''}" data-id="${e.id}" data-active="${e.is_active}"></span></td>
         <td><span style="color:var(--red-600);cursor:pointer;font-size:12.5px;" data-del="${e.id}">Видалити</span></td>
       `;
       table.appendChild(row);
+    });
+
+    table.querySelectorAll('.service-desc').forEach(area => {
+      area.addEventListener('change', async () => {
+        const service = extras.find(e => e.id === area.dataset.id);
+        const ids = [service.id];
+        // «Антидощ (бус)» і «Антидощ (кросовер)» — одна послуга для різних авто
+        const siblings = extras.filter(e => e.id !== service.id && baseName(e.name) === baseName(service.name));
+        if (siblings.length && area.value.trim()
+          && confirm(`Додати цей опис до всіх варіантів «${baseName(service.name)}»?`)) {
+          ids.push(...siblings.map(e => e.id));
+        }
+        if (await saveDescription('extra_services', ids, area.value)) {
+          table.querySelectorAll('.service-desc').forEach(a => { if (ids.includes(a.dataset.id)) a.value = area.value.trim(); });
+        }
+      });
     });
 
     table.querySelectorAll('input[data-field]').forEach(input => {

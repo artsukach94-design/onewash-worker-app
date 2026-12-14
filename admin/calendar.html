@@ -334,8 +334,20 @@
     currentAdmin = admin;
 
     await loadOptions();
+    if (new URLSearchParams(location.search).has('new')) await selectNewestBookingDay();
     await loadDay();
   });
+
+  // Перехід із push «Новий запис із сайту»: відкриваємо день найновішого запису
+  async function selectNewestBookingDay() {
+    const { data } = await supabase.from('bookings').select('scheduled_at')
+      .eq('location_id', currentLocationId)
+      .order('created_at', { ascending: false }).limit(1);
+    if (data?.[0]?.scheduled_at) {
+      selectedDate = new Date(data[0].scheduled_at);
+      selectedDate.setHours(0, 0, 0, 0);
+    }
+  }
 
   document.getElementById('prev-day').addEventListener('click', () => {
     selectedDate.setDate(selectedDate.getDate() - 1);

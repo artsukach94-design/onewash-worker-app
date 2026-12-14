@@ -67,7 +67,10 @@
 
   let currentStaff = null;
   const today = new Date(); today.setHours(0, 0, 0, 0);
+  // ?day=1 — відкрити завтрашній день (перехід із push-сповіщення)
+  const initialOffset = new URLSearchParams(location.search).get('day') === '1' ? 1 : 0;
   let selectedDate = new Date(today);
+  selectedDate.setDate(selectedDate.getDate() + initialOffset);
 
   initPage(async (staff) => {
     currentStaff = staff;
@@ -89,7 +92,7 @@
       const d = new Date(today);
       d.setDate(d.getDate() + i);
       const chip = document.createElement('div');
-      chip.className = 'day-chip' + (i === 0 ? ' sel' : '');
+      chip.className = 'day-chip' + (i === initialOffset ? ' sel' : '');
       chip.innerHTML = `${formatDayShort(d)}<b>${d.getDate()}</b>`;
       chip.addEventListener('click', () => {
         strip.querySelectorAll('.day-chip').forEach(c => c.classList.remove('sel'));

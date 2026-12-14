@@ -84,6 +84,20 @@
           <button class="btn btn-sm" id="push-toggle-btn" style="background:var(--cyan-500);border-color:var(--cyan-500);color:#04202F;font-weight:600;white-space:nowrap;">Увімкнути</button>
         </div>
 
+        <div class="panel" id="pause-panel">
+          <div class="panel-body pause-bar">
+            <div class="pause-text"><b id="pause-title">Мийка приймає записи</b><span id="pause-sub">Поставте на перерву, щоб клієнти тимчасово не могли записатись</span></div>
+            <button class="btn" id="pause-btn">☕ Перерва</button>
+            <div class="pause-options" id="pause-options" hidden>
+              <button class="btn" data-minutes="15">15 хв</button>
+              <button class="btn" data-minutes="30">30 хв</button>
+              <button class="btn" data-minutes="60">60 хв</button>
+              <button class="btn" data-minutes="80">80 хв</button>
+              <button class="btn" data-minutes="120">120 хв</button>
+            </div>
+          </div>
+        </div>
+
         <div class="stat-grid">
           <div class="stat-card"><div class="label">Записів сьогодні</div><div class="value" id="stat-total">—</div></div>
           <div class="stat-card"><div class="label">Виконано</div><div class="value" id="stat-done">—</div></div>
@@ -159,11 +173,68 @@
     currentAdminForPush = admin;
     currentLocationId = locationId;
     await refreshPushBanner();
+    await loadPause();
     await loadDashboard(locationId);
 
     subscribeToTable('dashboard-' + locationId, 'bookings', `location_id=eq.${locationId}`, () => {
       loadDashboard(locationId);
     });
+  });
+
+  // ==== ПЕРЕРВА ====
+  const pausePanel = document.getElementById('pause-panel');
+  const pauseBtn = document.getElementById('pause-btn');
+  const pauseOptions = document.getElementById('pause-options');
+  let pausedUntil = null;
+
+  async function loadPause() {
+    const { data, error } = await supabase.from('locations').select('paused_until').eq('id', currentLocationId).single();
+    if (error) { console.error(error); pausePanel.style.display = 'none'; return; }
+    pausedUntil = data.paused_until ? new Date(data.paused_until) : null;
+    renderPause();
+  }
+
+  function renderPause() {
+    const minutesLeft = pausedUntil ? Math.ceil((pausedUntil - Date.now()) / 60000) : 0;
+    const paused = minutesLeft > 0;
+    pausePanel.classList.toggle('paused', paused);
+    pauseBtn.textContent = paused ? 'Завершити перерву' : '☕ Перерва';
+    if (paused) pauseOptions.hidden = true;
+    document.getElementById('pause-title').textContent = paused
+      ? `Перерва до ${formatTime(pausedUntil)}` : 'Мийка приймає записи';
+    document.getElementById('pause-sub').textContent = paused
+      ? `Залишилось ${minutesLeft} хв. Клієнти бачать, що записатись зараз неможливо`
+      : 'Поставте на перерву, щоб клієнти тимчасово не могли записатись';
+  }
+
+  async function savePause(until) {
+    pausePanel.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const { data, error } = await supabase.from('locations')
+      .update({ paused_until: until ? until.toISOString() : null })
+      .eq('id', currentLocationId).select('id');
+    pausePanel.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    if (error || !data?.length) {
+      console.error(error);
+      alert('Не вдалося змінити перерву' + (error ? ': ' + error.message : ': немає доступу'));
+      return;
+    }
+    pausedUntil = until;
+    pauseOptions.hidden = true;
+    renderPause();
+  }
+
+  pauseBtn.addEventListener('click', () => {
+    if (pausedUntil > Date.now()) savePause(null);
+    else pauseOptions.hidden = !pauseOptions.hidden;
+  });
+  pauseOptions.addEventListener('click', (e) => {
+    const minutes = Number(e.target.dataset.minutes);
+    if (minutes) savePause(new Date(Date.now() + minutes * 60000));
+  });
+  setInterval(renderPause, 15000);
+  // Перерву міг змінити інший адмін, поки вкладка була згорнута
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && currentLocationId) loadPause();
   });
 
   // ==== PUSH-СПОВІЩЕННЯ ====

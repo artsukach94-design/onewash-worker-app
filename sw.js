@@ -32,18 +32,35 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || 'worker.html';
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.includes(targetUrl) && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-    })
-  );
+  event.waitUntil(openPage(resolveTarget(event.notification)));
 });
+
+// Якщо застосунок уже відкритий — переходимо в ньому, інакше відкриваємо вікно
+async function openPage(target) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const client = windows.find((c) => isOwnPage(new URL(c.url)));
+  if (client) {
+    try {
+      const focused = await client.focus();
+      if (focused.url !== target) await focused.navigate(target);
+      return;
+    } catch (e) {
+      // Браузер не дав перейти у відкритому вікні — відкриваємо нове
+    }
+  }
+  await self.clients.openWindow(target);
+}
+
+// Сервер надсилає мийникам url 'index.html', але це сторінка-лендінг платформи.
+// Застосунок мийника — worker.html.
+function resolveTarget(notification) {
+  if (notification.title === 'Записи на завтра') {
+    return new URL('calendar.html?day=1', self.registration.scope).href;
+  }
+  const url = notification.data?.url;
+  return new URL(!url || url === 'index.html' ? 'worker.html' : url, self.registration.scope).href;
+}
+
+function isOwnPage(url) {
+  return /\/(worker|calendar|schedule|checkin)\.html$/.test(url.pathname) && !url.pathname.includes('/admin/');
+}

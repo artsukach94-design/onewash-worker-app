@@ -117,6 +117,20 @@ tr:last-child td{border-bottom:none;}
 .role-badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:#EEF2F6;color:var(--text-2);}
 .empty-state{font-size:13px;color:var(--text-2);text-align:center;padding:30px 20px;}
 
+/* ПЕРЕРВА */
+.pause-bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
+.pause-text{flex:1;min-width:200px;}
+.pause-text b{display:block;font-size:14px;}
+.pause-text span{font-size:12px;color:var(--text-2);}
+.pause-options{display:flex;flex-wrap:wrap;gap:8px;width:100%;}
+.pause-options[hidden]{display:none;}
+#pause-panel.paused{background:var(--amber-100);border-color:var(--amber-600);}
+
+/* ПОСЛУГИ */
+.washtype-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.service-desc{display:block;margin-top:6px;resize:vertical;font-weight:400;font-size:12.5px;line-height:1.45;}
+.washtype-row .service-desc{margin-top:0;}
+
 /* ГРАФІК РОБОТИ МИЙКИ */
 .wh-row,.wh-time{display:flex;align-items:center;gap:14px;}
 .wh-row{padding:10px 0;border-bottom:1px solid var(--border);}
